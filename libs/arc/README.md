@@ -32,6 +32,7 @@ masks is already too late. `read` runs before the graph, and a test checks that 
   `ArcStream(ArcTagger(), BankCalls())`. Its output is in `turn["arc"]["call"]`.
 
 [examples/bank_call.py](examples/bank_call.py) pauses a call for a person when the score crosses its threshold.
+That model is a preview and misses most scams in independent tests, so use it to learn the pattern, not to protect anyone.
 
 ## Limits
 

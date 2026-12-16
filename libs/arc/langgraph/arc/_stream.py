@@ -54,13 +54,18 @@ class Tagger(Protocol):
 
 
 class CallModel(Protocol):
-    """A model over the whole conversation that reads Arc's updates, not the words.
+    """A local model over the whole conversation, such as Arc Tagger's `variants/bank-calls`.
 
-    Arc Tagger's `variants/bank-calls` is one.
+    It is given each word as spoken. Its output enters the graph's state, so it must hold no words.
     """
 
     def step(
-        self, update: dict[str, Any], word_index: int, speaker: str, turn_end: bool
+        self,
+        word: str,
+        update: dict[str, Any],
+        word_index: int,
+        speaker: str,
+        turn_end: bool,
     ) -> dict[str, Any]: ...
 
     def reset(self) -> None: ...
@@ -126,7 +131,7 @@ class ArcStream:
                                 tags.get(item["tag"], 0.0), float(item["p"])
                             )
             if self._call_model:
-                call = self._call_model.step(update, index, speaker, end)
+                call = self._call_model.step(word, update, index, speaker, end)
         masked_text, masked = self._mask(words, spans, first)
         message = AIMessage if speaker == "agent" else HumanMessage
         return {

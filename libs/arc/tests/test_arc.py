@@ -44,6 +44,27 @@ class FakeTagger:
         self.resets += 1
 
 
+class WordCounter:
+    """A call model that records what it was given."""
+
+    def __init__(self) -> None:
+        self.seen: list[tuple[str, int, str, bool]] = []
+
+    def step(
+        self,
+        word: str,
+        update: dict[str, Any],
+        word_index: int,
+        speaker: str,
+        turn_end: bool,
+    ) -> dict[str, Any]:
+        self.seen.append((word, word_index, speaker, turn_end))
+        return {"words": len(self.seen)}
+
+    def reset(self) -> None:
+        self.seen.clear()
+
+
 def text(state: ArcState) -> str:
     return str(state["messages"][0].content)
 
@@ -106,6 +127,15 @@ def test_reset_forgets() -> None:
     arc.reset()
     assert fake.resets == 1 and arc.reveal("[NAME_1]") == "[NAME_1]"
     assert text(arc.read("Jake")) == "[NAME_1]"
+
+
+def test_the_call_model_follows_the_whole_conversation() -> None:
+    model = WordCounter()
+    arc = ArcStream(FakeTagger({}), model)
+    arc.read("How can I help?", speaker="agent")
+    out = arc.read("Hi there")
+    assert out["arc"]["call"] == {"words": 6}
+    assert model.seen[-2:] == [("Hi", 4, "caller", False), ("there", 5, "caller", True)]
 
 
 def stored(saver: InMemorySaver) -> str:
