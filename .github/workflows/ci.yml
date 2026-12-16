@@ -45,6 +45,7 @@ jobs:
               - 'libs/checkpoint-postgres/**'
               - 'libs/checkpoint-conformance/**'
               - 'libs/prebuilt/**'
+              - 'libs/arc/**'
             deps:
               - '**/pyproject.toml'
               - '**/uv.lock'
@@ -70,6 +71,7 @@ jobs:
             "libs/checkpoint-postgres",
             "libs/checkpoint-conformance",
             "libs/prebuilt",
+            "libs/arc",
           ]
     if: needs.changes.outputs.python == 'true' || needs.changes.outputs.deps == 'true'
     uses: ./.github/workflows/_lint.yml
@@ -90,6 +92,7 @@ jobs:
             "libs/checkpoint-postgres",
             "libs/checkpoint-conformance",
             "libs/prebuilt",
+            "libs/arc",
             "libs/sdk-py",
           ]
     if: needs.changes.outputs.python == 'true' || needs.changes.outputs.deps == 'true'

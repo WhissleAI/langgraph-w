@@ -62,6 +62,7 @@ simplicity — not for the shortest agent example.
 The repository contains several Python and JavaScript/TypeScript libraries.
 Below is a high-level overview:
 
+- **arc** – masks personal data and tags text with Arc Tagger, before it enters a graph (this fork only).
 - **checkpoint** – base interfaces for LangGraph checkpointers.
 - **checkpoint-postgres** – Postgres implementation of the checkpoint saver.
 - **checkpoint-sqlite** – SQLite implementation of the checkpoint saver.
