@@ -34,7 +34,8 @@ class ArcReading(TypedDict):
     tags: dict[str, float]
     """Arc's tags over their threshold in this turn, with their probability."""
     call: dict[str, Any] | None
-    """The call model's output after this turn's last word, or `None` without one."""
+    """The scam score so far, after this turn's last word: `scam`, `threshold`, `scam_on` and
+    `cues` from Arc's banking model, or the call model's output. `None` without either."""
 
 
 class ArcState(MessagesState):
@@ -54,7 +55,7 @@ class Tagger(Protocol):
 
 
 class CallModel(Protocol):
-    """A local model over the whole conversation, such as Arc Tagger's `variants/bank-calls`.
+    """A local model of your own over the whole conversation.
 
     It is given each word as spoken. Its output enters the graph's state, so it must hold no words.
     """
@@ -74,6 +75,24 @@ class CallModel(Protocol):
 def _number(word: str) -> bool:
     word = word.strip(_PUNCT).lower()
     return word in _DIGITS or word.replace("-", "").isdigit()
+
+
+def _score(update: dict[str, Any]) -> dict[str, Any] | None:
+    """The banking model's running score that the customer is being scammed."""
+    reading = update.get("current") or next(iter(update.get("utterances") or []), {})
+    state = reading.get("state") or {}
+    for item in state.get("safety.scam_call") or []:
+        return {
+            "scam": float(item["p"]),
+            "threshold": float(item["thr"]),
+            "scam_on": bool(item["on"]),
+            "cues": [
+                cue["tag"].rsplit(".", 1)[-1]
+                for cue in state.get("safety.scam_cue") or []
+                if cue["on"]
+            ],
+        }
+    return None
 
 
 def _label(span: dict[str, Any]) -> str | None:
@@ -130,6 +149,7 @@ class ArcStream:
                             tags[item["tag"]] = max(
                                 tags.get(item["tag"], 0.0), float(item["p"])
                             )
+            call = _score(update) or call
             if self._call_model:
                 call = self._call_model.step(word, update, index, speaker, end)
         masked_text, masked = self._mask(words, spans, first)

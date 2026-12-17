@@ -12,6 +12,7 @@ from typing import Any
 _LIBRARY = {"darwin": "libarctag.dylib", "win32": "arctag.dll"}.get(
     sys.platform, "libarctag.so"
 )
+_META = "arctag_meta.json"
 
 
 class ArcTagger:
@@ -20,13 +21,19 @@ class ArcTagger:
     Args:
         home: A built checkout of https://github.com/WhissleAI/arc-tagger-c with its
             model files. Defaults to `$ARCTAG_HOME`.
-        config: Name of a file in the checkout's `configs/`, without `.json`.
+        config: Name of a file in the checkout's `configs/`, without `.json`. Defaults to
+            `bank_calls` for the banking model, else `contact_center`.
+        model: `"standard"`, or the name of a folder in the checkout's `models/`, such as
+            `"banking"`, or a folder's path. Defaults to `$ARCTAG_MODEL`, else standard.
     """
 
     _handle: int | None = None
 
     def __init__(
-        self, home: str | os.PathLike[str] | None = None, config: str = "contact_center"
+        self,
+        home: str | os.PathLike[str] | None = None,
+        config: str | None = None,
+        model: str | os.PathLike[str] | None = None,
     ) -> None:
         where = home or os.environ.get("ARCTAG_HOME")
         if not where:
@@ -46,6 +53,16 @@ class ArcTagger:
             raise FileNotFoundError(
                 f"{_LIBRARY} not found in {root / 'build'}: build it first"
             )
+        choice = str(model or os.environ.get("ARCTAG_MODEL") or "standard")
+        folder = Path(choice)
+        if choice.isidentifier() and not (folder / _META).is_file():
+            folder = root / ("model" if choice == "standard" else f"models/{choice}")
+        if not (folder / _META).is_file():
+            raise FileNotFoundError(
+                f"No Arc Tagger model at {folder}: fetch it with the checkout's scripts"
+            )
+        if config is None:
+            config = "bank_calls" if folder.name == "banking" else "contact_center"
         pointer, text = ctypes.c_void_p, ctypes.c_char_p
         lib = self._lib = ctypes.CDLL(str(path))
         for name, args, result in (
@@ -61,7 +78,7 @@ class ArcTagger:
             function.argtypes, function.restype = args, result
         error = ctypes.create_string_buffer(512)
         self._handle = lib.arctag_create_from_config(
-            str(root / "model").encode(),
+            str(folder).encode(),
             str(root / "configs" / f"{config}.json").encode(),
             error,
             len(error),
