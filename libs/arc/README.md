@@ -28,11 +28,22 @@ masks is already too late. `read` runs before the graph, and a test checks that 
 - **Threads:** a stream isn't thread-safe. `read` blocks for a few milliseconds per word, so in async code run it with
   `asyncio.to_thread`.
 - **Restarts:** the real values live only in the `ArcStream` object. After a restart, old placeholders can't be revealed.
-- **Scores over the whole conversation:** pass a call model, such as Arc Tagger's `variants/bank-calls`, as
-  `ArcStream(ArcTagger(), BankCalls())`. Its output is in `turn["arc"]["call"]`.
+- **Bank calls:** `ArcTagger(model="banking")` adds a running score that the caller is being scammed, in
+  `turn["arc"]["call"]`. Giving a name and card dips it for one turn, so keep the higher of the last two turns.
+- **Your own model over the conversation:** pass it as `ArcStream(ArcTagger(), model)`.
 
 [examples/bank_call.py](examples/bank_call.py) pauses a call for a person when the score crosses its threshold.
-That model is a preview and misses most scams in independent tests, so use it to learn the pattern, not to protect anyone.
+The banking model is a preview. On 200 synthetic calls it caught 50 of 100 scams and flagged 7 of 100 ordinary calls,
+so use it to learn the pattern, not to protect anyone.
+
+## Choose a model
+
+| model | fetch it, in the arc-tagger-c checkout | use it |
+|---|---|---|
+| standard | `./scripts/fetch_model.sh`, with a Hugging Face token | `ArcTagger()` |
+| banking (preview) | `ARCTAG_KEY=... ./scripts/fetch_banking.sh`, with a key from Whissle | `ArcTagger(model="banking")` |
+
+`ARCTAG_MODEL` changes the default. A folder's path works too.
 
 ## Limits
 

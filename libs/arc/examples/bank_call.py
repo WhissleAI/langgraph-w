@@ -1,12 +1,12 @@
-"""A bank call that pauses for a person when the call model crosses its threshold.
+"""A bank call that pauses for a person when the scam score crosses its threshold.
 
     ARCTAG_HOME=/path/to/arc-tagger-c python examples/bank_call.py call.txt
 
-`call.txt` has one turn a line: `caller: ...` or `agent: ...`. No language model is needed. To
+`call.txt` has one turn a line: `caller: ...` or `agent: ...`. It needs
+Arc Tagger's banking model (`scripts/fetch_banking.sh`, with a key). No language model is needed. To
 use one, call it in `assistant`: it only ever sees masked text.
 """
 
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,9 +16,6 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from langgraph.arc import ArcState, ArcStream, ArcTagger
-
-sys.path.insert(0, str(Path(os.environ["ARCTAG_HOME"]) / "variants" / "bank-calls"))
-from arctag_bank_calls import BankCalls
 
 
 def check(state: ArcState) -> str:
@@ -46,7 +43,7 @@ graph = builder.compile(checkpointer=InMemorySaver())
 
 
 def main(path: str) -> None:
-    arc = ArcStream(ArcTagger(), BankCalls())
+    arc = ArcStream(ArcTagger(model="banking"))
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         speaker, _, text = line.partition(":")
         if not text.strip():

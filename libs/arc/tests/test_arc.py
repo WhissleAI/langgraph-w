@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -174,16 +173,50 @@ def test_real_tagger() -> None:
 
 
 @real
-def test_real_call_model() -> None:
-    folder = Path(str(HOME)) / "variants" / "bank-calls"
-    if not (folder / "model" / "arctag_bank_calls.onnx").is_file():
-        pytest.skip("the bank-calls model files are not there")
-    sys.path.insert(0, str(folder))
-    from arctag_bank_calls import BankCalls  # noqa: PLC0415
+def test_real_banking_model() -> None:
+    if not (Path(str(HOME)) / "models" / "banking" / "arctag_meta.json").is_file():
+        pytest.skip("the banking model is not there")
+    arc = ArcStream(ArcTagger(model="banking"))
+    calm = arc.read("Hi, what time does the branch open tomorrow?")["arc"]["call"]
+    assert calm is not None and not calm["scam_on"]
+    arc.reset()
+    arc.read("He's from your fraud team and says my money is at risk.")
+    call = arc.read("He wants the code you texted me and told me to tell nobody.")
+    assert call["arc"]["call"] is not None and call["arc"]["call"]["scam_on"]
 
-    arc = ArcStream(ArcTagger(), BankCalls())
-    out = arc.read("Hi, what time does the branch open tomorrow?")
-    assert out["arc"]["call"] is not None and 0 <= out["arc"]["call"]["scam"] <= 1
+
+def test_an_unknown_model_says_where_it_looked(tmp_path: Path) -> None:
+    (tmp_path / "build").mkdir()
+    for name in ("libarctag.dylib", "libarctag.so", "arctag.dll"):
+        (tmp_path / "build" / name).touch()
+    with pytest.raises(FileNotFoundError, match="banking"):
+        ArcTagger(tmp_path, model="banking")
+
+
+def test_the_score_comes_from_the_tagger() -> None:
+    class Scored(FakeTagger):
+        def read(
+            self, word: str, index: int, speaker: str, end: bool
+        ) -> dict[str, Any]:
+            score = {
+                "tag": "safety.scam_call.customer",
+                "p": 0.9,
+                "thr": 0.8,
+                "on": True,
+            }
+            cue = {"tag": "safety.scam_cue.secrecy", "p": 0.7, "thr": 0.5, "on": True}
+            state = {"safety.scam_call": [score], "safety.scam_cue": [cue]}
+            return {
+                **super().read(word, index, speaker, end),
+                "current": {"state": state},
+            }
+
+    assert ArcStream(Scored({})).read("keep it quiet")["arc"]["call"] == {
+        "scam": 0.9,
+        "threshold": 0.8,
+        "scam_on": True,
+        "cues": ["secrecy"],
+    }
 
 
 @real
